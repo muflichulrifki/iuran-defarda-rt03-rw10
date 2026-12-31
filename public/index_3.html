@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kartu Kendali Iuran - Perumahan De Farda RT.03 RW.10</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- jsPDF CDN untuk Unduh Kuitansi PDF langsung -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar untuk tabel agar rapi di desktop & mobile */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Sticky columns untuk tabel matrix 12 bulan */
+        .sticky-col-no { position: sticky; left: 0; z-index: 20; }
+        .sticky-col-blok { position: sticky; left: 48px; z-index: 20; }
+        .sticky-col-nama { position: sticky; left: 112px; z-index: 20; }
+        @media (max-width: 640px) {
+            .sticky-col-no { left: 0; }
+            .sticky-col-blok { left: 40px; }
+            .sticky-col-nama { left: 96px; }
+        }
+        /* Transisi halus */
+        .fade-in { animation: fadeIn 0.2s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        /* CSS Khusus Cetak Kuitansi (@media print) */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-receipt, #printable-receipt * {
+                visibility: visible;
+            }
+            #printable-receipt {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 20px;
+                background: #ffffff !important;
+                box-shadow: none !important;
+                border: 2px solid #065f46 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Navbar / Header -->
+    <header class="bg-gradient-to-r from-emerald-800 to-teal-700 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm">
+                        <i class="fa-solid fa-house-user text-2xl text-emerald-100"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">
+                            Kartu Kendali Iuran Warga
+                        </h1>
+                        <p class="text-xs sm:text-sm text-emerald-100 font-medium">
+                            Perumahan De Farda RT.03 RW.10, Keboan Anom, Gedangan, Sidoarjo
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Status Koneksi & Tombol Aksi Utama -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div id="sync-status" class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-full text-xs font-medium backdrop-blur-sm border border-white/15">
+                        <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+                        <span>Menghubungkan...</span>
+                    </div>
+                    <!-- Badge & Tombol Level Akses -->
+                    <div id="role-badge" class="flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-sm border border-white/20">
+                        <i class="fa-solid fa-eye text-emerald-200"></i>
+                        <span>Mode Warga</span>
+                    </div>
+                    <button id="btn-auth-toggle" onclick="handleAuthButton()" class="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-900 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition active:scale-95">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Login Pengurus</span>
+                    </button>
+                    <button id="btn-quick-pay" onclick="openQuickPayModal()" class="hidden items-center gap-2 bg-white text-emerald-800 hover:bg-emerald-50 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition active:scale-95">
+                        <i class="fa-solid fa-plus-circle"></i>
+                        <span>Input Iuran</span>
+                    </button>
+                    <button id="btn-manage-residents" onclick="openResidentModal()" class="hidden items-center gap-2 bg-emerald-600/80 hover:bg-emerald-600 border border-white/20 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition active:scale-95">
+                        <i class="fa-solid fa-users-gear"></i>
+                        <span>Warga</span>
+                    </button>
+                    <button onclick="exportToCSV()" class="inline-flex items-center gap-2 bg-slate-800/40 hover:bg-slate-800/60 border border-white/20 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition active:scale-95">
+                        <i class="fa-solid fa-file-excel text-emerald-300"></i>
+                        <span>Ekspor CSV</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Filter Bar (Tahun & Blok) -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-2">
+                    <label for="filter-year" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tahun:</label>
+                    <select id="filter-year" onchange="renderApp()" class="bg-slate-50 border border-slate-200 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                        <option value="2026" selected>2026</option>
+                        <option value="2025">2025</option>
+                        <option value="2027">2027</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="filter-month-dash" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Bulan Pantau:</label>
+                    <select id="filter-month-dash" onchange="renderApp()" class="bg-slate-50 border border-slate-200 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                        <!-- Diisi JS -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- Filter Blok Tabs -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl" id="block-tabs">
+                <button data-block="ALL" onclick="setBlockFilter('ALL')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-emerald-700 shadow-sm">Semua</button>
+                <button data-block="A" onclick="setBlockFilter('A')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900">Blok A</button>
+                <button data-block="B" onclick="setBlockFilter('B')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900">Blok B</button>
+                <button data-block="RK" onclick="setBlockFilter('RK')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900">Blok RK</button>
+            </div>
+        </div>
+
+        <!-- Dashboard Ringkasan Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Total Iuran Terkumpul (Tahun) -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Terkumpul (<span id="stat-year-label">2026</span>)</p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1" id="stat-total-rp">Rp 0</h3>
+                    <p class="text-xs text-emerald-600 font-medium mt-1" id="stat-total-sub">Dari 0 transaksi</p>
+                </div>
+                <div class="bg-emerald-50 text-emerald-600 p-3 rounded-xl">
+                    <i class="fa-solid fa-wallet text-xl"></i>
+                </div>
+            </div>
+
+            <!-- Terkumpul Bulan Berjalan -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Bulan <span id="stat-month-label">Desember</span></p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1" id="stat-month-rp">Rp 0</h3>
+                    <p class="text-xs text-slate-500 mt-1" id="stat-month-sub">0 warga sudah bayar</p>
+                </div>
+                <div class="bg-blue-50 text-blue-600 p-3 rounded-xl">
+                    <i class="fa-solid fa-calendar-check text-xl"></i>
+                </div>
+            </div>
+
+            <!-- Persentase Warga Lunas Bulan Ini -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div class="w-full pr-3">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Persentase Lunas</p>
+                    <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="stat-percent">0%</h3>
+                    <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+                        <div id="stat-percent-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="bg-emerald-50 text-emerald-600 p-3 rounded-xl shrink-0">
+                    <i class="fa-solid fa-chart-pie text-xl"></i>
+                </div>
+            </div>
+
+            <!-- Belum Bayar Bulan Ini -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Belum Bayar</p>
+                    <h3 class="text-2xl font-bold text-rose-600 mt-1" id="stat-unpaid-count">0 Warga</h3>
+                    <p class="text-xs text-slate-500 mt-1" id="stat-total-active">Dari 0 warga aktif</p>
+                </div>
+                <div class="bg-rose-50 text-rose-600 p-3 rounded-xl">
+                    <i class="fa-solid fa-circle-exclamation text-xl"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grafik Progress per Blok -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-simple text-emerald-600"></i>
+                    <span>Progress Pembayaran per Blok (Bulan <span id="chart-month-label">Desember</span> <span id="chart-year-label">2026</span>)</span>
+                </h2>
+                <div class="flex items-center gap-3 text-xs">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Lunas</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Sebagian</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-300"></span> Belum</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5" id="block-progress-container">
+                <!-- Diisi oleh JS -->
+            </div>
+        </section>
+
+        <!-- Tabel Kartu Kendali Iuran (Matrix 12 Bulan) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <!-- Toolbar Pencarian & Filter Status -->
+            <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="relative flex-1 max-w-md">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="search-input" oninput="renderTable()" placeholder="Cari nama warga atau blok (misal: A 12, Imam)..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="filter-status-table" onchange="renderTable()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="ALL">Semua Status (Bulan Pantau)</option>
+                        <option value="lunas">Hanya Lunas</option>
+                        <option value="sebagian">Hanya Kurang/Sebagian</option>
+                        <option value="belum">Hanya Belum Bayar</option>
+                    </select>
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                        <input type="checkbox" id="show-inactive" onchange="renderTable()" class="rounded text-emerald-600 focus:ring-emerald-500">
+                        <span>Tampilkan Nonaktif</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Keterangan Warna -->
+            <div class="px-4 py-2 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <div class="flex flex-wrap items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-300 inline-block"></span> Lunas (Rp 100rb / penuh)</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-300 inline-block"></span> Kurang / Sebagian</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-50 border border-rose-200 inline-block"></span> Belum Bayar</span>
+                </div>
+                <span id="table-hint-text" class="text-slate-500 italic"><i class="fa-solid fa-eye mr-1"></i>Mode Warga (Hanya Lihat)</span>
+            </div>
+
+            <!-- Tabel Responsive -->
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse min-w-[1250px]">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider font-bold border-b border-slate-200">
+                            <th class="py-3 px-2 text-center w-12 sm:w-12 sticky-col-no bg-slate-100 border-r border-slate-200">No</th>
+                            <th class="py-3 px-2 text-center w-14 sm:w-16 sticky-col-blok bg-slate-100 border-r border-slate-200">Blok</th>
+                            <th class="py-3 px-3 w-44 sm:w-56 sticky-col-nama bg-slate-100 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">Nama Warga</th>
+                            <th class="py-3 px-1.5 text-center w-20">Jan</th>
+                            <th class="py-3 px-1.5 text-center w-20">Feb</th>
+                            <th class="py-3 px-1.5 text-center w-20">Mar</th>
+                            <th class="py-3 px-1.5 text-center w-20">Apr</th>
+                            <th class="py-3 px-1.5 text-center w-20">Mei</th>
+                            <th class="py-3 px-1.5 text-center w-20">Jun</th>
+                            <th class="py-3 px-1.5 text-center w-20">Jul</th>
+                            <th class="py-3 px-1.5 text-center w-20">Agt</th>
+                            <th class="py-3 px-1.5 text-center w-20">Sep</th>
+                            <th class="py-3 px-1.5 text-center w-20">Okt</th>
+                            <th class="py-3 px-1.5 text-center w-20">Nov</th>
+                            <th class="py-3 px-1.5 text-center w-20">Des</th>
+                            <th class="py-3 px-3 text-right w-28 bg-emerald-50/70 text-emerald-900 border-l border-slate-200">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="matrix-tbody" class="divide-y divide-slate-200 text-sm">
+                        <tr>
+                            <td colspan="16" class="py-12 text-center text-slate-400">
+                                <i class="fa-solid fa-spinner fa-spin text-2xl mb-2 text-emerald-600"></i>
+                                <p>Memuat data Kartu Kendali...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>&copy; 2026 Pengurus RT.03 RW.10 Perumahan De Farda, Desa Keboan Anom, Gedangan, Sidoarjo.</p>
+            <p class="font-mono text-[11px] bg-slate-100 px-2.5 py-1 rounded-lg">ID Sesi: <span id="user-id-display">...</span></p>
+        </div>
+    </footer>
+
+    <!-- ==================== MODAL 1: EDIT SEL PEMBAYARAN ==================== -->
+    <div id="cell-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="bg-emerald-700 text-white px-5 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-base">Update Pembayaran</h3>
+                    <p class="text-xs text-emerald-100" id="cell-modal-subtitle">Blok - Nama | Bulan Tahun</p>
+                </div>
+                <button onclick="closeModal('cell-modal')" class="text-white/80 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <form id="cell-form" onsubmit="saveCellPayment(event)" class="p-5 space-y-4">
+                <input type="hidden" id="cell-resident-id">
+                <input type="hidden" id="cell-month-idx">
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Status Pembayaran</label>
+                    <select id="cell-status" onchange="onCellStatusChange()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <option value="lunas">Lunas</option>
+                        <option value="sebagian">Kurang / Sebagian</option>
+                        <option value="belum">Belum Bayar</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Nominal (Rupiah)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-semibold text-sm">Rp</span>
+                        <input type="number" id="cell-amount" min="0" step="1000" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="100000">
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                        <button type="button" onclick="setCellAmount(100000, 'lunas')" class="text-[11px] bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded-lg font-medium">100rb</button>
+                        <button type="button" onclick="setCellAmount(140000, 'lunas')" class="text-[11px] bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded-lg font-medium">140rb</button>
+                        <button type="button" onclick="setCellAmount(70000, 'sebagian')" class="text-[11px] bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 px-2 py-1 rounded-lg font-medium">70rb</button>
+                        <button type="button" onclick="setCellAmount(65000, 'sebagian')" class="text-[11px] bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 px-2 py-1 rounded-lg font-medium">65rb</button>
+                        <button type="button" onclick="setCellAmount(0, 'belum')" class="text-[11px] bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 px-2 py-1 rounded-lg font-medium">Reset (0)</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Metode</label>
+                        <select id="cell-method" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <option value="TF">Transfer (TF)</option>
+                            <option value="CS">Cash (CS)</option>
+                            <option value="-">-</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tanggal Bayar</label>
+                        <input type="date" id="cell-date" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Catatan / Keterangan (Opsional)</label>
+                    <input type="text" id="cell-note" placeholder="Contoh: Transfer BCA an. Budi / Titip Pak RT" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" id="btn-print-cell" onclick="printSingleCellReceipt()" class="hidden px-3.5 py-2 rounded-xl text-sm font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition active:scale-95 items-center gap-1.5">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Cetak Kuitansi</span>
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" onclick="closeModal('cell-modal')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                        <button type="submit" id="btn-save-cell" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95">
+                            <i class="fa-solid fa-save mr-1.5"></i>Simpan
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 2: INPUT PEMBAYARAN CEPAT (MULTI-BULAN) ==================== -->
+    <div id="quick-pay-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden fade-in max-h-[90vh] flex flex-col">
+            <div class="bg-emerald-800 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="font-bold text-base">Input Pembayaran Cepat</h3>
+                    <p class="text-xs text-emerald-100">Catat iuran untuk 1 atau beberapa bulan sekaligus</p>
+                </div>
+                <button onclick="closeModal('quick-pay-modal')" class="text-white/80 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <form id="quick-pay-form" onsubmit="saveQuickPayment(event)" class="p-5 space-y-4 overflow-y-auto custom-scrollbar">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Blok</label>
+                        <select id="qp-block" onchange="populateQpResidents()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <option value="ALL">Semua</option>
+                            <option value="A">Blok A</option>
+                            <option value="B">Blok B</option>
+                            <option value="RK">Blok RK</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Warga</label>
+                        <select id="qp-resident" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <!-- Diisi JS -->
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-600">Pilih Bulan (bisa lebih dari 1)</label>
+                        <button type="button" onclick="toggleAllQpMonths()" class="text-[11px] font-semibold text-emerald-600 hover:underline">Pilih Semua / Batal</button>
+                    </div>
+                    <div class="grid grid-cols-3 sm:grid-cols-4 gap-2" id="qp-months-grid">
+                        <!-- Diisi JS -->
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal per Bulan (Rp)</label>
+                        <input type="number" id="qp-amount" value="100000" min="0" step="1000" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                        <select id="qp-status" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <option value="lunas">Lunas</option>
+                            <option value="sebagian">Kurang / Sebagian</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Metode Pembayaran</label>
+                        <select id="qp-method" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <option value="TF">Transfer (TF)</option>
+                            <option value="CS">Cash (CS)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Bayar</label>
+                        <input type="date" id="qp-date" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan / Catatan</label>
+                    <input type="text" id="qp-note" placeholder="Contoh: Transfer BCA an. Budi" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('quick-pay-modal')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" id="btn-save-qp" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95">
+                        <i class="fa-solid fa-check-double mr-1.5"></i>Simpan Pembayaran
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 3: MANAJEMEN DATA WARGA ==================== -->
+    <div id="resident-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden fade-in max-h-[90vh] flex flex-col">
+            <div class="bg-slate-800 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="font-bold text-base">Manajemen Data Warga</h3>
+                    <p class="text-xs text-slate-300">Tambah warga baru, edit nama/blok, atau nonaktifkan warga</p>
+                </div>
+                <button onclick="closeModal('resident-modal')" class="text-white/80 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto custom-scrollbar space-y-5">
+                <!-- Form Tambah / Edit Warga -->
+                <form id="resident-form" onsubmit="saveResident(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider" id="res-form-title">Tambah Warga Baru</h4>
+                    <input type="hidden" id="res-id">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Blok</label>
+                            <select id="res-blok" required class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="A">A</option>
+                                <option value="B">B</option>
+                                <option value="RK">RK</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">No. Rumah</label>
+                            <input type="text" id="res-nomor" required placeholder="Misal: 12A" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nama Warga</label>
+                            <input type="text" id="res-nama" required placeholder="Nama lengkap" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" onclick="resetResidentForm()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200 transition">Reset</button>
+                        <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                            <i class="fa-solid fa-save mr-1"></i>Simpan Warga
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Daftar Warga -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Daftar Warga Terdaftar</h4>
+                        <input type="text" id="res-search" oninput="renderResidentList()" placeholder="Filter..." class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="border border-slate-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto custom-scrollbar">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-100 text-slate-600 font-semibold sticky top-0">
+                                <tr>
+                                    <th class="py-2 px-3">Blok</th>
+                                    <th class="py-2 px-3">Nama</th>
+                                    <th class="py-2 px-3 text-center">Status</th>
+                                    <th class="py-2 px-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="res-list-tbody" class="divide-y divide-slate-100">
+                                <!-- Diisi JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 4: PRATINJAU & CETAK KUITANSI PDF ==================== -->
+    <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden fade-in max-h-[92vh] flex flex-col">
+            <!-- Header Modal (Tidak Ikut Tercetak) -->
+            <div class="bg-emerald-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0 no-print">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-receipt text-emerald-300"></i>
+                    <h3 class="font-bold text-sm sm:text-base">Pratinjau Kuitansi Pembayaran</h3>
+                </div>
+                <button onclick="closeModal('receipt-modal')" class="text-white/80 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Area Kuitansi yang Akan Dicetak -->
+            <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar bg-slate-100 flex-1">
+                <div id="printable-receipt" class="bg-white border-2 border-emerald-800 rounded-xl p-5 sm:p-6 shadow-sm text-slate-800 relative overflow-hidden">
+                    <!-- Watermark Ringan -->
+                    <div class="pointer-events-none select-none opacity-[0.04] absolute inset-0 flex items-center justify-center">
+                        <span class="text-6xl font-black tracking-widest -rotate-12 text-emerald-900">DE FARDA RT.03</span>
+                    </div>
+
+                    <!-- Kop Surat -->
+                    <div class="border-b-2 border-emerald-800 pb-3 mb-4 flex items-center justify-between gap-3 relative z-10">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-house-user text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-sm sm:text-base font-extrabold text-emerald-900 leading-tight uppercase">
+                                    Pengurus RT.03 RW.10 Perumahan De Farda
+                                </h2>
+                                <p class="text-[11px] sm:text-xs text-slate-600">
+                                    Desa Keboan Anom, Kecamatan Gedangan, Kabupaten Sidoarjo
+                                </p>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                                LUNAS / SAH
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Judul & Nomor Kuitansi -->
+                    <div class="text-center mb-4 relative z-10">
+                        <h3 class="text-base sm:text-lg font-black tracking-wide text-slate-900 underline decoration-emerald-700 underline-offset-4">
+                            KUITANSI PEMBAYARAN IURAN WARGA
+                        </h3>
+                        <p class="text-xs font-mono text-slate-600 mt-1" id="rcp-number">No: KWT/RT03/2026/...</p>
+                    </div>
+
+                    <!-- Rincian Kuitansi -->
+                    <div class="space-y-2.5 text-xs sm:text-sm relative z-10">
+                        <div class="grid grid-cols-12 gap-2 items-start">
+                            <span class="col-span-4 sm:col-span-3 font-semibold text-slate-600">Telah terima dari</span>
+                            <span class="col-span-8 sm:col-span-9 font-bold text-slate-900 border-b border-dotted border-slate-300 pb-0.5" id="rcp-from">: -</span>
+                        </div>
+                        <div class="grid grid-cols-12 gap-2 items-start">
+                            <span class="col-span-4 sm:col-span-3 font-semibold text-slate-600">Uang sejumlah</span>
+                            <span class="col-span-8 sm:col-span-9 italic font-semibold text-emerald-900 bg-emerald-50/70 px-2 py-1 rounded border border-emerald-100" id="rcp-words">: -</span>
+                        </div>
+                        <div class="grid grid-cols-12 gap-2 items-start">
+                            <span class="col-span-4 sm:col-span-3 font-semibold text-slate-600">Untuk pembayaran</span>
+                            <div class="col-span-8 sm:col-span-9 border-b border-dotted border-slate-300 pb-1" id="rcp-purpose">: -</div>
+                        </div>
+                        <div class="grid grid-cols-12 gap-2 items-start">
+                            <span class="col-span-4 sm:col-span-3 font-semibold text-slate-600">Metode / Ket.</span>
+                            <span class="col-span-8 sm:col-span-9 text-slate-700" id="rcp-method-note">: -</span>
+                        </div>
+                    </div>
+
+                    <!-- Kotak Nominal & Tanggal / Tanda Tangan -->
+                    <div class="mt-6 pt-3 flex flex-col sm:flex-row sm:items-end justify-between gap-5 relative z-10">
+                        <div>
+                            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Jumlah Nominal</p>
+                            <div class="inline-block bg-slate-900 text-white px-5 py-2.5 rounded-lg text-lg sm:text-xl font-black tracking-wide border-2 border-emerald-600 shadow-sm" id="rcp-amount-box">
+                                Rp 0,-
+                            </div>
+                        </div>
+
+                        <div class="flex items-start gap-8 text-center text-xs">
+                            <div>
+                                <p class="text-slate-600 mb-12">Penyetor / Warga,</p>
+                                <p class="font-bold text-slate-800 border-t border-slate-400 pt-1 px-2" id="rcp-payer-sign">( ...................... )</p>
+                            </div>
+                            <div>
+                                <p class="text-slate-600" id="rcp-date">Sidoarjo, -</p>
+                                <p class="text-slate-600 mb-9">Bendahara RT.03,</p>
+                                <p class="font-bold text-slate-800 border-t border-slate-400 pt-1 px-2">( Bendahara RT.03 )</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Aksi (Tidak Ikut Tercetak) -->
+            <div class="bg-white border-t border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-end gap-2 shrink-0 no-print">
+                <button type="button" onclick="closeModal('receipt-modal')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+                    Tutup
+                </button>
+                <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-sm transition active:scale-95">
+                    <i class="fa-solid fa-print"></i>
+                    <span>Print Langsung</span>
+                </button>
+                <button type="button" onclick="downloadReceiptPDF()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    <span>Unduh PDF</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 5: LOGIN PENGURUS RT ==================== -->
+    <div id="login-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden fade-in">
+            <div class="bg-emerald-800 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-user-shield text-amber-300"></i>
+                    <h3 class="font-bold text-base">Login Pengurus RT</h3>
+                </div>
+                <button onclick="closeModal('login-modal')" class="text-white/80 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <form onsubmit="submitAdminLogin(event)" class="p-5 space-y-4">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Masukkan <strong>PIN Pengurus RT</strong> untuk mengaktifkan akses penuh (input iuran, edit pembayaran, dan kelola data warga).
+                </p>
+                <div>
+                    <label for="admin-pin-input" class="block text-xs font-semibold text-slate-600 mb-1.5">PIN Pengurus</label>
+                    <input type="password" id="admin-pin-input" required placeholder="Masukkan PIN..." autocomplete="off" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-center text-lg font-bold tracking-widest focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('login-modal')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95">
+                        <i class="fa-solid fa-right-to-bracket mr-1.5"></i>Masuk
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Firebase SDK & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, updateDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Konfigurasi & Global State
+        const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agt", "Sep", "Okt", "Nov", "Des"];
+        const ADMIN_PIN = "12345"; // Ganti PIN pengurus RT di sini sesuai kebutuhan
+
+        let db, auth, appId, currentUser;
+        let isAdmin = false; // Default: Mode Warga (Hanya Lihat)
+        let residents = []; // Array of { id, blok, nomor, nama, active, order }
+        let payments = {};  // Map of `${year}_${residentId}_${monthIdx}` -> { amount, status, method, date, note }
+        let currentBlockFilter = 'ALL';
+        let isSeeded = false;
+
+        // Data Awal (Seed Data) sesuai permintaan
+        const SEED_DATA = [
+            // Blok A (29 warga)
+            { blok: 'A', nomor: '1', nama: 'IMAM BASORI' },
+            { blok: 'A', nomor: '2', nama: 'IFAN (WAWAN)' },
+            { blok: 'A', nomor: '3', nama: 'PUGUH PRAMONO' },
+            { blok: 'A', nomor: '4', nama: 'MASKUR' },
+            { blok: 'A', nomor: '5', nama: 'SETIYO PRAMUJI' },
+            { blok: 'A', nomor: '6', nama: 'RAHMAT KUSWANTORO' },
+            { blok: 'A', nomor: '7', nama: 'FERDIAN SATRIA SUJALMA' },
+            { blok: 'A', nomor: '8', nama: 'MIFTACHUL SYAIFUDIN' },
+            { blok: 'A', nomor: '9', nama: 'FAHRUR ROZI (SINGGIH)' },
+            { blok: 'A', nomor: '10', nama: 'R.A. EMMY HERAWATI' },
+            { blok: 'A', nomor: '11', nama: 'ACHMAD FADILAH' },
+            { blok: 'A', nomor: '12', nama: 'M. CHOIRUM MUAZIZIN' },
+            { blok: 'A', nomor: '12A', nama: 'PUTUT WAHYU PRABOWO' },
+            { blok: 'A', nomor: '14', nama: 'HENDY KRISSANTO' },
+            { blok: 'A', nomor: '15', nama: 'ANDHIKA PUTRA PERMANA' },
+            { blok: 'A', nomor: '16', nama: 'OCTAVIAN MAULANA MUHAMMAD' },
+            { blok: 'A', nomor: '17', nama: 'ANGELLA NOVITA NINGRUM' },
+            { blok: 'A', nomor: '18', nama: 'EDWARD' },
+            { blok: 'A', nomor: '19', nama: 'RUDI HARTONO' },
+            { blok: 'A', nomor: '20', nama: 'NUBAIL / KARINA' },
+            { blok: 'A', nomor: '21', nama: 'MAMIEK EKO YUDHA MARYONO' },
+            { blok: 'A', nomor: '22', nama: 'TITIK SUDARWATI' },
+            { blok: 'A', nomor: '23', nama: 'HANAFI' },
+            { blok: 'A', nomor: '24', nama: 'JOKO SETIAWAN' },
+            { blok: 'A', nomor: '25', nama: 'MOKHAMMAD ABDUL ALIM' },
+            { blok: 'A', nomor: '26', nama: 'AFIF BAMBANG MARGUSTINO' },
+            { blok: 'A', nomor: '27', nama: 'IMAM MUFLICHUL RIFKI' },
+            { blok: 'A', nomor: '28', nama: 'SUPRIYADI' },
+            { blok: 'A', nomor: '29', nama: 'ALI / AFIT' },
+            // Blok B (30 warga)
+            { blok: 'B', nomor: '1', nama: 'SOEKARNO' },
+            { blok: 'B', nomor: '2', nama: 'NOVAL / AYU' },
+            { blok: 'B', nomor: '3', nama: 'ASWAR FAUZI' },
+            { blok: 'B', nomor: '4', nama: 'SUYONO / YUDA A-21' },
+            { blok: 'B', nomor: '5', nama: 'SITI NURULITA' },
+            { blok: 'B', nomor: '6', nama: 'JEFRI KRISTANTO' },
+            { blok: 'B', nomor: '7', nama: 'FAHRUDIN ASRUL' },
+            { blok: 'B', nomor: '8', nama: 'LISNA M' },
+            { blok: 'B', nomor: '9', nama: 'SUHARNOTO CORNELYS CONY' },
+            { blok: 'B', nomor: '10', nama: 'SUGENG RAHARJO' },
+            { blok: 'B', nomor: '11', nama: 'DIO' },
+            { blok: 'B', nomor: '12', nama: 'HERU' },
+            { blok: 'B', nomor: '12A', nama: 'IMRON ROSYADI' },
+            { blok: 'B', nomor: '14', nama: 'INDRAWATI' },
+            { blok: 'B', nomor: '15', nama: 'KADAR PRASETYA' },
+            { blok: 'B', nomor: '16', nama: 'DIDA DENI PURNOMO' },
+            { blok: 'B', nomor: '17', nama: 'MARSUDI' },
+            { blok: 'B', nomor: '18', nama: 'ADIP SUGIARTO' },
+            { blok: 'B', nomor: '19', nama: 'NUNUNG HARIYADI' },
+            { blok: 'B', nomor: '20', nama: 'MUTHOHILAH' },
+            { blok: 'B', nomor: '21', nama: 'MUJI SANTOSO' },
+            { blok: 'B', nomor: '22', nama: 'ENDY SUHANDOKO' },
+            { blok: 'B', nomor: '23', nama: 'YANUAR' },
+            { blok: 'B', nomor: '24', nama: 'SEPTIAN CANDRA KUSUMA' },
+            { blok: 'B', nomor: '25', nama: 'WISNU / NOFI' },
+            { blok: 'B', nomor: '26', nama: 'ARIF JANUARY WIBOWO' },
+            { blok: 'B', nomor: '27', nama: 'RESTU INDAH' },
+            { blok: 'B', nomor: '28', nama: 'ENDRA' },
+            { blok: 'B', nomor: '29', nama: 'MANDANUS SITORUS' },
+            { blok: 'B', nomor: '30', nama: 'MOCH. ANDRI PRASETYA' },
+            // Blok RK (5 warga)
+            { blok: 'RK', nomor: '1', nama: 'PT. RAKSA JAYA MEDIKA (EDY P)' },
+            { blok: 'RK', nomor: '2', nama: 'DEVELOPER (MUQODAM)' },
+            { blok: 'RK', nomor: '3', nama: 'HERMAN / TEKAD LAUNDRY' },
+            { blok: 'RK', nomor: '4', nama: 'RINAWATI (CATERING)' },
+            { blok: 'RK', nomor: '5', nama: 'ALFAN' }
+        ];
+
+        // Helper: Format Rupiah
+        function formatRp(num) {
+            return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
+        }
+        function formatShortRp(num) {
+            const n = Number(num) || 0;
+            if (n >= 1000) return (n / 1000).toLocaleString('id-ID') + 'k';
+            return n.toString();
+        }
+
+        // Helper: Toast Notification
+        window.showToast = function(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-emerald-700 text-white' : (type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white');
+            const icon = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info');
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium pointer-events-auto fade-in`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Inisialisasi UI Filter Bulan
+        function initUI() {
+            const monthSel = document.getElementById('filter-month-dash');
+            const currentMonthIdx = new Date().getMonth(); // 0-11
+            monthSel.innerHTML = MONTHS.map((m, idx) => `<option value="${idx}" ${idx === currentMonthIdx ? 'selected' : ''}>${m}</option>`).join('');
+
+            // Set default date pada input modal ke hari ini
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('cell-date').value = today;
+            document.getElementById('qp-date').value = today;
+
+            // Checkbox bulan pada Quick Pay Modal
+            const qpGrid = document.getElementById('qp-months-grid');
+            qpGrid.innerHTML = MONTHS_SHORT.map((m, idx) => `
+                <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 cursor-pointer text-xs font-medium transition">
+                    <input type="checkbox" name="qp-month" value="${idx}" class="rounded text-emerald-600 focus:ring-emerald-500">
+                    <span>${m}</span>
+                </label>
+            `).join('');
+
+            updateRoleUI();
+        }
+
+        // ==================== SISTEM LEVEL AKSES (PENGURUS RT vs WARGA) ====================
+        function updateRoleUI() {
+            const badge = document.getElementById('role-badge');
+            const authBtn = document.getElementById('btn-auth-toggle');
+            const btnQuickPay = document.getElementById('btn-quick-pay');
+            const btnManageRes = document.getElementById('btn-manage-residents');
+            const hintText = document.getElementById('table-hint-text');
+
+            if (isAdmin) {
+                badge.innerHTML = `<i class="fa-solid fa-user-shield text-amber-300"></i><span>Pengurus RT</span>`;
+                badge.className = 'flex items-center gap-1.5 bg-emerald-950/60 px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-sm border border-amber-300/40 text-amber-100';
+                authBtn.innerHTML = `<i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>`;
+                authBtn.className = 'inline-flex items-center gap-1.5 bg-rose-500 hover:bg-rose-600 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition active:scale-95';
+                btnQuickPay.classList.remove('hidden');
+                btnQuickPay.classList.add('inline-flex');
+                btnManageRes.classList.remove('hidden');
+                btnManageRes.classList.add('inline-flex');
+                hintText.innerHTML = `<i class="fa-regular fa-hand-pointer mr-1"></i>Klik sel bulan untuk input / edit pembayaran`;
+            } else {
+                badge.innerHTML = `<i class="fa-solid fa-eye text-emerald-200"></i><span>Mode Warga</span>`;
+                badge.className = 'flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-sm border border-white/20 text-white';
+                authBtn.innerHTML = `<i class="fa-solid fa-lock"></i><span>Login Pengurus</span>`;
+                authBtn.className = 'inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-900 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition active:scale-95';
+                btnQuickPay.classList.add('hidden');
+                btnQuickPay.classList.remove('inline-flex');
+                btnManageRes.classList.add('hidden');
+                btnManageRes.classList.remove('inline-flex');
+                hintText.innerHTML = `<i class="fa-solid fa-eye mr-1"></i>Mode Warga (Hanya Lihat — tidak bisa edit)`;
+            }
+        }
+
+        window.handleAuthButton = function() {
+            if (isAdmin) {
+                isAdmin = false;
+                updateRoleUI();
+                renderTable();
+                showToast('Anda kembali ke Mode Warga (Hanya Lihat)', 'info');
+            } else {
+                document.getElementById('admin-pin-input').value = '';
+                openModal('login-modal');
+                setTimeout(() => document.getElementById('admin-pin-input').focus(), 100);
+            }
+        }
+
+        window.submitAdminLogin = function(e) {
+            e.preventDefault();
+            const pin = document.getElementById('admin-pin-input').value.trim();
+            if (pin === ADMIN_PIN) {
+                isAdmin = true;
+                closeModal('login-modal');
+                updateRoleUI();
+                renderTable();
+                showToast('Login berhasil! Akses penuh Pengurus RT aktif.', 'success');
+            } else {
+                showToast('PIN Pengurus salah! Silakan coba lagi.', 'error');
+            }
+        }
+
+        function updateSyncStatus(isOnline, text) {
+            const el = document.getElementById('sync-status');
+            if (isOnline) {
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-300"></span><span>${text}</span>`;
+            } else {
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>${text}</span>`;
+            }
+        }
+
+        // Inisialisasi Firebase & Autentikasi
+        async function initFirebase() {
+            try {
+                // Gunakan konfigurasi environment jika tersedia, atau ganti dengan firebaseConfig proyek Anda
+                // const firebaseConfig = typeof __firebase_config !== 'undefined'
+                //     ? JSON.parse(__firebase_config)
+                //     : null;
+                // Your web app's Firebase configuration
+                // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+                const firebaseConfig = {
+                apiKey: "AIzaSyCDD-oXINBYowtzO7wIz5_Wep1Du8iHWtI",
+                authDomain: "iuran-defarda-rt03-rw10.firebaseapp.com",
+                projectId: "iuran-defarda-rt03-rw10",
+                storageBucket: "iuran-defarda-rt03-rw10.firebasestorage.app",
+                messagingSenderId: "415505736666",
+                appId: "1:415505736666:web:5f1ad2449d45fde30f16e3",
+                measurementId: "G-G7M6WQ151W"
+                };
+
+                if (!firebaseConfig) {
+                    updateSyncStatus(false, 'Config belum diisi');
+                    showToast('Konfigurasi Firebase belum ditemukan', 'error');
+                    return;
+                }
+
+                appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const userCred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = userCred.user;
+                } else {
+                    const userCred = await signInAnonymously(auth);
+                    currentUser = userCred.user;
+                }
+
+                const uidDisplay = document.getElementById('user-id-display');
+                if (uidDisplay && currentUser) {
+                    uidDisplay.textContent = currentUser.uid.slice(0, 10) + '...';
+                }
+
+                updateSyncStatus(true, 'Online (Real-time)');
+                startListeners();
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                updateSyncStatus(false, 'Offline / Gagal Konek');
+                showToast('Gagal terhubung ke Firebase: ' + err.message, 'error');
+            }
+        }
+
+        // Real-time Listeners Firestore (Sesuai Rule 1 & Rule 2)
+        function startListeners() {
+            if (!currentUser) return;
+
+            const residentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'residents');
+            onSnapshot(residentsRef, async (snapshot) => {
+                const list = [];
+                snapshot.forEach(docSnap => {
+                    list.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                if (list.length === 0 && !isSeeded) {
+                    isSeeded = true;
+                    await seedResidentsData();
+                    return;
+                }
+
+                // Sorting di memori JS (Blok A -> B -> RK, lalu urutan nomor rumah)
+                const blockOrder = { 'A': 1, 'B': 2, 'RK': 3 };
+                list.sort((a, b) => {
+                    if (blockOrder[a.blok] !== blockOrder[b.blok]) {
+                        return (blockOrder[a.blok] || 99) - (blockOrder[b.blok] || 99);
+                    }
+                    return (a.order || 0) - (b.order || 0) || a.nomor.localeCompare(b.nomor, undefined, { numeric: true });
+                });
+
+                residents = list;
+                renderApp();
+                populateQpResidents();
+                renderResidentList();
+            }, (err) => {
+                console.error("Error listening residents:", err);
+                showToast('Gagal memuat data warga', 'error');
+            });
+
+            const paymentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'payments');
+            onSnapshot(paymentsRef, (snapshot) => {
+                const map = {};
+                snapshot.forEach(docSnap => {
+                    map[docSnap.id] = docSnap.data();
+                });
+                payments = map;
+                renderApp();
+            }, (err) => {
+                console.error("Error listening payments:", err);
+                showToast('Gagal memuat data pembayaran', 'error');
+            });
+        }
+
+        // Seed Data Otomatis jika database kosong
+        async function seedResidentsData() {
+            try {
+                showToast('Menyiapkan data awal 64 warga...', 'info');
+                const batch = writeBatch(db);
+                SEED_DATA.forEach((item, index) => {
+                    const id = `${item.blok}_${item.nomor}`.replace(/\s+/g, '');
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'residents', id);
+                    batch.set(docRef, {
+                        blok: item.blok,
+                        nomor: item.nomor,
+                        nama: item.nama,
+                        active: true,
+                        order: index
+                    });
+                });
+                await batch.commit();
+                showToast('Data awal 64 warga berhasil dimuat!', 'success');
+            } catch (err) {
+                console.error("Seed error:", err);
+                showToast('Gagal memuat data awal', 'error');
+            }
+        }
+
+        // Filter Blok Tab
+        window.setBlockFilter = function(block) {
+            currentBlockFilter = block;
+            const buttons = document.querySelectorAll('#block-tabs button');
+            buttons.forEach(btn => {
+                if (btn.dataset.block === block) {
+                    btn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-emerald-700 shadow-sm';
+                } else {
+                    btn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+                }
+            });
+            renderApp();
+        }
+
+        // Render Utama (Dashboard + Tabel)
+        window.renderApp = function() {
+            const year = document.getElementById('filter-year').value;
+            const dashMonthIdx = Number(document.getElementById('filter-month-dash').value);
+
+            document.getElementById('stat-year-label').textContent = year;
+            document.getElementById('chart-year-label').textContent = year;
+            document.getElementById('stat-month-label').textContent = MONTHS[dashMonthIdx];
+            document.getElementById('chart-month-label').textContent = MONTHS[dashMonthIdx];
+
+            // Filter warga aktif sesuai blok yang dipilih untuk Dashboard
+            const activeResidentsInScope = residents.filter(r => r.active !== false && (currentBlockFilter === 'ALL' || r.blok === currentBlockFilter));
+
+            let totalYearRp = 0;
+            let totalYearTx = 0;
+            let monthRp = 0;
+            let monthPaidCount = 0;
+            let monthUnpaidCount = 0;
+
+            activeResidentsInScope.forEach(r => {
+                // Hitung total tahunan
+                for (let m = 0; m < 12; m++) {
+                    const p = payments[`${year}_${r.id}_${m}`];
+                    if (p && p.amount > 0) {
+                        totalYearRp += Number(p.amount);
+                        totalYearTx++;
+                    }
+                }
+                // Hitung bulan pantau
+                const pm = payments[`${year}_${r.id}_${dashMonthIdx}`];
+                if (pm && pm.status === 'lunas') {
+                    monthRp += Number(pm.amount || 0);
+                    monthPaidCount++;
+                } else if (pm && pm.status === 'sebagian' && pm.amount > 0) {
+                    monthRp += Number(pm.amount || 0);
+                    monthPaidCount++;
+                } else {
+                    monthUnpaidCount++;
+                }
+            });
+
+            const totalActive = activeResidentsInScope.length;
+            const pct = totalActive > 0 ? Math.round((monthPaidCount / totalActive) * 100) : 0;
+
+            document.getElementById('stat-total-rp').textContent = formatRp(totalYearRp);
+            document.getElementById('stat-total-sub').textContent = `Dari ${totalYearTx} transaksi bulan`;
+            document.getElementById('stat-month-rp').textContent = formatRp(monthRp);
+            document.getElementById('stat-month-sub').textContent = `${monthPaidCount} warga sudah bayar`;
+            document.getElementById('stat-percent').textContent = `${pct}%`;
+            document.getElementById('stat-percent-bar').style.width = `${pct}%`;
+            document.getElementById('stat-unpaid-count').textContent = `${monthUnpaidCount} Warga`;
+            document.getElementById('stat-total-active').textContent = `Dari ${totalActive} warga aktif`;
+
+            // Render Grafik Progress per Blok (A, B, RK)
+            renderBlockProgress(year, dashMonthIdx);
+            // Render Tabel Matrix
+            renderTable();
+        }
+
+        function renderBlockProgress(year, monthIdx) {
+            const container = document.getElementById('block-progress-container');
+            const blocks = [
+                { key: 'A', label: 'Blok A' },
+                { key: 'B', label: 'Blok B' },
+                { key: 'RK', label: 'Blok RK' }
+            ];
+
+            container.innerHTML = blocks.map(b => {
+                const resList = residents.filter(r => r.active !== false && r.blok === b.key);
+                let lunas = 0, sebagian = 0, belum = 0, sumRp = 0;
+                resList.forEach(r => {
+                    const p = payments[`${year}_${r.id}_${monthIdx}`];
+                    if (p && p.status === 'lunas') { lunas++; sumRp += Number(p.amount || 0); }
+                    else if (p && p.status === 'sebagian' && p.amount > 0) { sebagian++; sumRp += Number(p.amount || 0); }
+                    else { belum++; }
+                });
+                const total = resList.length || 1;
+                const pLunas = (lunas / total) * 100;
+                const pSebagian = (sebagian / total) * 100;
+                const pBelum = (belum / total) * 100;
+
+                return `
+                    <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-100">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-bold text-slate-800 text-sm">${b.label} <span class="text-xs font-normal text-slate-500">(${resList.length} warga)</span></span>
+                            <span class="text-xs font-bold text-emerald-700">${formatRp(sumRp)}</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden flex">
+                            <div class="bg-emerald-500 h-full transition-all duration-500" style="width: ${pLunas}%" title="Lunas: ${lunas}"></div>
+                            <div class="bg-amber-400 h-full transition-all duration-500" style="width: ${pSebagian}%" title="Sebagian: ${sebagian}"></div>
+                            <div class="bg-rose-300 h-full transition-all duration-500" style="width: ${pBelum}%" title="Belum: ${belum}"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 mt-1.5 font-medium">
+                            <span class="text-emerald-700">${lunas} Lunas</span>
+                            <span class="text-amber-700">${sebagian} Sebagian</span>
+                            <span class="text-rose-600">${belum} Belum</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Render Tabel Matrix 12 Bulan
+        window.renderTable = function() {
+            const tbody = document.getElementById('matrix-tbody');
+            const year = document.getElementById('filter-year').value;
+            const dashMonthIdx = Number(document.getElementById('filter-month-dash').value);
+            const search = document.getElementById('search-input').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('filter-status-table').value;
+            const showInactive = document.getElementById('show-inactive').checked;
+
+            const filtered = residents.filter(r => {
+                if (!showInactive && r.active === false) return false;
+                if (currentBlockFilter !== 'ALL' && r.blok !== currentBlockFilter) return false;
+                if (search) {
+                    const matchName = r.nama.toLowerCase().includes(search);
+                    const matchBlok = `${r.blok} ${r.nomor}`.toLowerCase().includes(search) || `${r.blok}${r.nomor}`.toLowerCase().includes(search);
+                    if (!matchName && !matchBlok) return false;
+                }
+                if (statusFilter !== 'ALL') {
+                    const pm = payments[`${year}_${r.id}_${dashMonthIdx}`];
+                    const st = pm ? pm.status : 'belum';
+                    if (st !== statusFilter) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="16" class="py-10 text-center text-slate-400">Tidak ada data warga yang cocok dengan filter.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((r, idx) => {
+                let rowTotal = 0;
+                const cells = [];
+
+                for (let m = 0; m < 12; m++) {
+                    const p = payments[`${year}_${r.id}_${m}`];
+                    const amount = p ? Number(p.amount || 0) : 0;
+                    const status = p ? p.status : 'belum';
+                    const method = p && p.method && p.method !== '-' ? p.method : '';
+                    rowTotal += amount;
+
+                    let cellClass = 'bg-rose-50/40 text-rose-400 hover:bg-rose-100';
+                    let cellContent = '<span class="text-[11px] opacity-60">-</span>';
+
+                    if (status === 'lunas' && amount > 0) {
+                        cellClass = 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border-emerald-100';
+                        cellContent = `<div class="font-bold text-xs leading-tight">${formatShortRp(amount)}</div>` +
+                                      (method ? `<div class="text-[9px] font-semibold text-emerald-600/80">${method}</div>` : '');
+                    } else if (status === 'sebagian' && amount > 0) {
+                        cellClass = 'bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-100';
+                        cellContent = `<div class="font-bold text-xs leading-tight">${formatShortRp(amount)}</div>` +
+                                      (method ? `<div class="text-[9px] font-semibold text-amber-600/80">${method}</div>` : '');
+                    }
+
+                    const highlightCol = m === dashMonthIdx ? 'ring-1 ring-inset ring-emerald-400/60' : '';
+                    const cursorClass = isAdmin ? 'cursor-pointer' : 'cursor-default';
+                    const titleAttr = isAdmin
+                        ? `Klik untuk edit ${r.nama} - ${MONTHS[m]} ${year}${p?.note ? ' | Catatan: ' + p.note : ''}`
+                        : `${r.nama} - ${MONTHS[m]} ${year} (Mode Warga: Hanya Lihat)`;
+                    cells.push(`
+                        <td onclick="openCellModal('${r.id}', ${m})" title="${titleAttr}"
+                            class="py-2 px-1 text-center transition select-none border-r border-slate-100 ${cursorClass} ${cellClass} ${highlightCol}">
+                            ${cellContent}
+                        </td>
+                    `);
+                }
+
+                const inactiveBadge = r.active === false ? `<span class="ml-1.5 text-[9px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-semibold">NONAKTIF</span>` : '';
+                const rowOpacity = r.active === false ? 'opacity-60 bg-slate-50' : 'bg-white';
+
+                return `
+                    <tr class="${rowOpacity} hover:bg-slate-50/90 transition group">
+                        <td class="py-2.5 px-2 text-center text-xs text-slate-500 font-medium sticky-col-no bg-white group-hover:bg-slate-50 border-r border-slate-200">${idx + 1}</td>
+                        <td class="py-2.5 px-2 text-center text-xs font-bold text-slate-700 sticky-col-blok bg-white group-hover:bg-slate-50 border-r border-slate-200">${r.blok} ${r.nomor}</td>
+                        <td class="py-2.5 px-3 text-xs font-semibold text-slate-800 sticky-col-nama bg-white group-hover:bg-slate-50 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)] truncate max-w-[14rem]">
+                            ${r.nama}${inactiveBadge}
+                        </td>
+                        ${cells.join('')}
+                        <td class="py-2.5 px-3 text-right text-xs font-bold text-emerald-800 bg-emerald-50/40 border-l border-slate-200 whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-2">
+                                <span>${formatRp(rowTotal)}</span>
+                                <button type="button" onclick="openResidentReceipt('${r.id}')" title="Cetak Kuitansi Rekap Tahunan ${r.nama}" class="text-emerald-700 hover:text-white hover:bg-emerald-600 bg-emerald-100/80 p-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-print text-[11px]"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==================== MODAL HELPERS ====================
+        window.closeModal = function(id) {
+            const m = document.getElementById(id);
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function openModal(id) {
+            const m = document.getElementById(id);
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        // ==================== CELL MODAL LOGIC ====================
+        window.openCellModal = function(residentId, monthIdx) {
+            if (!isAdmin) return showToast('Hanya Pengurus RT yang bisa mengedit pembayaran', 'info');
+            const r = residents.find(x => x.id === residentId);
+            if (!r) return;
+            const year = document.getElementById('filter-year').value;
+            const key = `${year}_${residentId}_${monthIdx}`;
+            const p = payments[key];
+
+            document.getElementById('cell-resident-id').value = residentId;
+            document.getElementById('cell-month-idx').value = monthIdx;
+            document.getElementById('cell-modal-subtitle').textContent = `Blok ${r.blok} ${r.nomor} - ${r.nama} | ${MONTHS[monthIdx]} ${year}`;
+
+            document.getElementById('cell-status').value = p?.status || 'lunas';
+            document.getElementById('cell-amount').value = p ? p.amount : 100000;
+            document.getElementById('cell-method').value = p?.method || 'TF';
+            document.getElementById('cell-date').value = p?.date || new Date().toISOString().split('T')[0];
+            document.getElementById('cell-note').value = p?.note || '';
+
+            // Tampilkan tombol Cetak Kuitansi jika sudah ada pembayaran
+            const btnPrint = document.getElementById('btn-print-cell');
+            if (p && Number(p.amount) > 0 && p.status !== 'belum') {
+                btnPrint.classList.remove('hidden');
+                btnPrint.classList.add('inline-flex');
+            } else {
+                btnPrint.classList.add('hidden');
+                btnPrint.classList.remove('inline-flex');
+            }
+
+            openModal('cell-modal');
+        }
+
+        window.setCellAmount = function(amt, status) {
+            document.getElementById('cell-amount').value = amt;
+            document.getElementById('cell-status').value = status;
+        }
+
+        window.onCellStatusChange = function() {
+            const st = document.getElementById('cell-status').value;
+            const amtEl = document.getElementById('cell-amount');
+            if (st === 'belum') amtEl.value = 0;
+            else if (st === 'lunas' && Number(amtEl.value) === 0) amtEl.value = 100000;
+        }
+
+        window.saveCellPayment = async function(e) {
+            e.preventDefault();
+            if (!currentUser) return showToast('Belum terhubung ke database', 'error');
+
+            const residentId = document.getElementById('cell-resident-id').value;
+            const monthIdx = Number(document.getElementById('cell-month-idx').value);
+            const year = document.getElementById('filter-year').value;
+            const status = document.getElementById('cell-status').value;
+            const amount = Number(document.getElementById('cell-amount').value || 0);
+            const method = status === 'belum' ? '-' : document.getElementById('cell-method').value;
+            const date = document.getElementById('cell-date').value;
+            const note = document.getElementById('cell-note').value.trim();
+
+            const btn = document.getElementById('btn-save-cell');
+            btn.disabled = true;
+
+            try {
+                const key = `${year}_${residentId}_${monthIdx}`;
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'payments', key);
+                await setDoc(docRef, {
+                    residentId,
+                    year: Number(year),
+                    month: monthIdx,
+                    amount: status === 'belum' ? 0 : amount,
+                    status,
+                    method,
+                    date,
+                    note,
+                    updatedAt: new Date().toISOString()
+                });
+                closeModal('cell-modal');
+                showToast('Pembayaran berhasil disimpan!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menyimpan pembayaran', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ==================== QUICK PAY MODAL LOGIC ====================
+        window.openQuickPayModal = function() {
+            if (!isAdmin) return showToast('Silakan login sebagai Pengurus RT terlebih dahulu', 'info');
+            populateQpResidents();
+            // Reset checkboxes, centang bulan pantau saat ini
+            const dashMonthIdx = Number(document.getElementById('filter-month-dash').value);
+            document.querySelectorAll('input[name="qp-month"]').forEach(cb => {
+                cb.checked = Number(cb.value) === dashMonthIdx;
+            });
+            openModal('quick-pay-modal');
+        }
+
+        window.populateQpResidents = function() {
+            const blokFilter = document.getElementById('qp-block').value;
+            const sel = document.getElementById('qp-resident');
+            const list = residents.filter(r => r.active !== false && (blokFilter === 'ALL' || r.blok === blokFilter));
+            sel.innerHTML = list.map(r => `<option value="${r.id}">[${r.blok} ${r.nomor}] ${r.nama}</option>`).join('');
+        }
+
+        window.toggleAllQpMonths = function() {
+            const cbs = Array.from(document.querySelectorAll('input[name="qp-month"]'));
+            const allChecked = cbs.every(cb => cb.checked);
+            cbs.forEach(cb => cb.checked = !allChecked);
+        }
+
+        window.saveQuickPayment = async function(e) {
+            e.preventDefault();
+            if (!currentUser) return showToast('Belum terhubung ke database', 'error');
+
+            const residentId = document.getElementById('qp-resident').value;
+            const selectedMonths = Array.from(document.querySelectorAll('input[name="qp-month"]:checked')).map(cb => Number(cb.value));
+
+            if (!residentId) return showToast('Pilih nama warga terlebih dahulu', 'error');
+            if (selectedMonths.length === 0) return showToast('Pilih minimal 1 bulan', 'error');
+
+            const year = Number(document.getElementById('filter-year').value);
+            const amount = Number(document.getElementById('qp-amount').value || 0);
+            const status = document.getElementById('qp-status').value;
+            const method = document.getElementById('qp-method').value;
+            const date = document.getElementById('qp-date').value;
+            const note = document.getElementById('qp-note').value.trim();
+
+            const btn = document.getElementById('btn-save-qp');
+            btn.disabled = true;
+
+            try {
+                const batch = writeBatch(db);
+                selectedMonths.forEach(m => {
+                    const key = `${year}_${residentId}_${m}`;
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'payments', key);
+                    batch.set(docRef, {
+                        residentId,
+                        year,
+                        month: m,
+                        amount,
+                        status,
+                        method,
+                        date,
+                        note,
+                        updatedAt: new Date().toISOString()
+                    });
+                });
+                await batch.commit();
+                closeModal('quick-pay-modal');
+                showToast(`Pembayaran untuk ${selectedMonths.length} bulan berhasil disimpan!`, 'success');
+                // Langsung buka pratinjau kuitansi untuk pembayaran yang baru disimpan
+                const r = residents.find(x => x.id === residentId);
+                if (r && amount > 0) {
+                    const items = selectedMonths.sort((a, b) => a - b).map(m => ({
+                        monthIdx: m,
+                        amount,
+                        method,
+                        note
+                    }));
+                    showReceiptPreview(r, year, items, date);
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menyimpan pembayaran massal', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ==================== FITUR CETAK KUITANSI PDF & TERBILANG ====================
+        let currentReceiptData = null;
+
+        function terbilang(angka) {
+            const n = Math.floor(Math.abs(Number(angka) || 0));
+            const satuan = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+            if (n < 12) return satuan[n];
+            if (n < 20) return terbilang(n - 10) + " Belas";
+            if (n < 100) return terbilang(Math.floor(n / 10)) + " Puluh" + (n % 10 !== 0 ? " " + terbilang(n % 10) : "");
+            if (n < 200) return "Seratus" + (n % 100 !== 0 ? " " + terbilang(n - 100) : "");
+            if (n < 1000) return terbilang(Math.floor(n / 100)) + " Ratus" + (n % 100 !== 0 ? " " + terbilang(n % 100) : "");
+            if (n < 2000) return "Seribu" + (n % 1000 !== 0 ? " " + terbilang(n - 1000) : "");
+            if (n < 1000000) return terbilang(Math.floor(n / 1000)) + " Ribu" + (n % 1000 !== 0 ? " " + terbilang(n % 1000) : "");
+            if (n < 1000000000) return terbilang(Math.floor(n / 1000000)) + " Juta" + (n % 1000000 !== 0 ? " " + terbilang(n % 1000000) : "");
+            return n.toString();
+        }
+
+        function formatIndoDate(dateStr) {
+            const d = dateStr ? new Date(dateStr) : new Date();
+            if (isNaN(d.getTime())) return `${new Date().getDate()} ${MONTHS[new Date().getMonth()]} ${new Date().getFullYear()}`;
+            return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+        }
+
+        window.printSingleCellReceipt = function() {
+            const residentId = document.getElementById('cell-resident-id').value;
+            const monthIdx = Number(document.getElementById('cell-month-idx').value);
+            const year = Number(document.getElementById('filter-year').value);
+            const r = residents.find(x => x.id === residentId);
+            if (!r) return;
+
+            const p = payments[`${year}_${residentId}_${monthIdx}`];
+            if (!p || Number(p.amount) <= 0) {
+                return showToast('Belum ada nominal pembayaran untuk dicetak', 'error');
+            }
+
+            closeModal('cell-modal');
+            showReceiptPreview(r, year, [{
+                monthIdx,
+                amount: Number(p.amount),
+                method: p.method || '-',
+                note: p.note || ''
+            }], p.date);
+        }
+
+        window.openResidentReceipt = function(residentId) {
+            const r = residents.find(x => x.id === residentId);
+            if (!r) return;
+            const year = Number(document.getElementById('filter-year').value);
+            const items = [];
+            for (let m = 0; m < 12; m++) {
+                const p = payments[`${year}_${residentId}_${m}`];
+                if (p && Number(p.amount) > 0 && p.status !== 'belum') {
+                    items.push({
+                        monthIdx: m,
+                        amount: Number(p.amount),
+                        method: p.method || '-',
+                        note: p.note || ''
+                    });
+                }
+            }
+            if (items.length === 0) {
+                return showToast(`Belum ada pembayaran untuk ${r.nama} di tahun ${year}`, 'info');
+            }
+            showReceiptPreview(r, year, items, new Date().toISOString().split('T')[0]);
+        }
+
+        function showReceiptPreview(resident, year, items, dateStr) {
+            const totalAmount = items.reduce((acc, it) => acc + Number(it.amount || 0), 0);
+            const words = totalAmount > 0 ? `${terbilang(totalAmount)} Rupiah` : 'Nol Rupiah';
+            const cleanNo = `${resident.blok}-${resident.nomor}`.replace(/\s+/g, '');
+            const seq = String(Date.now()).slice(-4);
+            const receiptNo = `KWT/RT03/${year}/${cleanNo}/${seq}`;
+            const formattedDate = `Sidoarjo, ${formatIndoDate(dateStr)}`;
+
+            const methods = [...new Set(items.map(i => i.method).filter(m => m && m !== '-'))];
+            const methodText = methods.length > 0 ? methods.map(m => m === 'TF' ? 'Transfer (TF)' : 'Cash (CS)').join(', ') : '-';
+            const notes = [...new Set(items.map(i => i.note).filter(Boolean))];
+            const methodNoteText = methodText + (notes.length > 0 ? ` — ${notes.join('; ')}` : '');
+
+            const purposeSummary = items.length === 1
+                ? `Iuran Warga Bulan ${MONTHS[items[0].monthIdx]} ${year}`
+                : `Iuran Warga (${items.length} Bulan) Tahun ${year}: ${items.map(i => `${MONTHS_SHORT[i.monthIdx]} (${formatShortRp(i.amount)})`).join(', ')}`;
+
+            currentReceiptData = {
+                receiptNo,
+                resident,
+                year,
+                items,
+                totalAmount,
+                words,
+                formattedDate,
+                methodNoteText,
+                purposeSummary
+            };
+
+            document.getElementById('rcp-number').textContent = `No: ${receiptNo}`;
+            document.getElementById('rcp-from').textContent = `: ${resident.nama} (Blok ${resident.blok} ${resident.nomor})`;
+            document.getElementById('rcp-words').textContent = `: ${words}`;
+            document.getElementById('rcp-purpose').textContent = `: ${purposeSummary}`;
+            document.getElementById('rcp-method-note').textContent = `: ${methodNoteText}`;
+            document.getElementById('rcp-amount-box').textContent = `${formatRp(totalAmount)},-`;
+            document.getElementById('rcp-date').textContent = formattedDate;
+            document.getElementById('rcp-payer-sign').textContent = `( ${resident.nama} )`;
+
+            openModal('receipt-modal');
+        }
+
+        window.downloadReceiptPDF = function() {
+            if (!currentReceiptData) return;
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                return showToast('Library PDF belum siap, gunakan tombol Print Langsung', 'error');
+            }
+            const { jsPDF } = window.jspdf;
+            const d = currentReceiptData;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+
+            // Bingkai Kuitansi
+            doc.setDrawColor(6, 95, 70);
+            doc.setLineWidth(0.8);
+            doc.rect(8, 8, 194, 132);
+            doc.setLineWidth(0.2);
+            doc.rect(10, 10, 190, 128);
+
+            // Kop Surat
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.setTextColor(6, 95, 70);
+            doc.text('PENGURUS RT.03 RW.10 PERUMAHAN DE FARDA', 16, 21);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(71, 85, 105);
+            doc.text('Desa Keboan Anom, Kecamatan Gedangan, Kabupaten Sidoarjo', 16, 26);
+
+            // Garis Kop
+            doc.setDrawColor(6, 95, 70);
+            doc.setLineWidth(0.6);
+            doc.line(15, 30, 195, 30);
+
+            // Judul & Nomor
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(11);
+            doc.setTextColor(15, 23, 42);
+            doc.text('KUITANSI PEMBAYARAN IURAN WARGA', 105, 39, { align: 'center' });
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`No: ${d.receiptNo}`, 105, 44, { align: 'center' });
+
+            // Isi Kuitansi
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            doc.setTextColor(30, 41, 59);
+
+            let y = 55;
+            doc.text('Telah terima dari', 16, y);
+            doc.setFont('helvetica', 'bold');
+            doc.text(`: ${d.resident.nama} (Blok ${d.resident.blok} ${d.resident.nomor})`, 52, y);
+
+            y += 9;
+            doc.setFont('helvetica', 'normal');
+            doc.text('Uang sejumlah', 16, y);
+            doc.setFont('helvetica', 'bolditalic');
+            doc.setTextColor(6, 95, 70);
+            const wordLines = doc.splitTextToSize(`: ${d.words}`, 140);
+            doc.text(wordLines, 52, y);
+            y += (wordLines.length * 5) + 4;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(30, 41, 59);
+            doc.text('Untuk pembayaran', 16, y);
+            const purposeLines = doc.splitTextToSize(`: ${d.purposeSummary}`, 140);
+            doc.text(purposeLines, 52, y);
+            y += (purposeLines.length * 5) + 4;
+
+            doc.text('Metode / Ket.', 16, y);
+            const noteLines = doc.splitTextToSize(`: ${d.methodNoteText}`, 140);
+            doc.text(noteLines, 52, y);
+
+            // Kotak Nominal
+            doc.setFillColor(15, 23, 42);
+            doc.roundedRect(16, 102, 62, 16, 2, 2, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.text(`${formatRp(d.totalAmount)},-`, 47, 112.5, { align: 'center' });
+
+            // Tanda Tangan
+            doc.setTextColor(51, 65, 85);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.text('Penyetor / Warga,', 115, 104, { align: 'center' });
+            doc.setFont('helvetica', 'bold');
+            doc.text(`( ${d.resident.nama} )`, 115, 127, { align: 'center' });
+
+            doc.setFont('helvetica', 'normal');
+            doc.text(d.formattedDate, 168, 99, { align: 'center' });
+            doc.text('Bendahara RT.03,', 168, 104, { align: 'center' });
+            doc.setFont('helvetica', 'bold');
+            doc.text('( Bendahara RT.03 )', 168, 127, { align: 'center' });
+
+            const safeName = d.resident.nama.replace(/[^a-zA-Z0-9]/g, '_');
+            doc.save(`Kuitansi_${d.resident.blok}${d.resident.nomor}_${safeName}_${d.year}.pdf`);
+            showToast('File PDF kuitansi berhasil diunduh!', 'success');
+        }
+
+        // ==================== RESIDENT MANAGEMENT LOGIC ====================
+        window.openResidentModal = function() {
+            if (!isAdmin) return showToast('Silakan login sebagai Pengurus RT terlebih dahulu', 'info');
+            resetResidentForm();
+            renderResidentList();
+            openModal('resident-modal');
+        }
+
+        window.resetResidentForm = function() {
+            document.getElementById('res-id').value = '';
+            document.getElementById('res-blok').value = 'A';
+            document.getElementById('res-nomor').value = '';
+            document.getElementById('res-nama').value = '';
+            document.getElementById('res-form-title').textContent = 'Tambah Warga Baru';
+        }
+
+        window.editResident = function(id) {
+            const r = residents.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('res-id').value = r.id;
+            document.getElementById('res-blok').value = r.blok;
+            document.getElementById('res-nomor').value = r.nomor;
+            document.getElementById('res-nama').value = r.nama;
+            document.getElementById('res-form-title').textContent = `Edit Warga: ${r.blok} ${r.nomor}`;
+        }
+
+        window.saveResident = async function(e) {
+            e.preventDefault();
+            if (!currentUser) return showToast('Belum terhubung ke database', 'error');
+
+            const id = document.getElementById('res-id').value;
+            const blok = document.getElementById('res-blok').value;
+            const nomor = document.getElementById('res-nomor').value.trim().toUpperCase();
+            const nama = document.getElementById('res-nama').value.trim().toUpperCase();
+
+            try {
+                if (id) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'residents', id);
+                    await updateDoc(docRef, { blok, nomor, nama });
+                    showToast('Data warga berhasil diperbarui', 'success');
+                } else {
+                    const newId = `${blok}_${nomor}_${Date.now().toString().slice(-4)}`.replace(/\s+/g, '');
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'residents', newId);
+                    await setDoc(docRef, {
+                        blok,
+                        nomor,
+                        nama,
+                        active: true,
+                        order: residents.length + 1
+                    });
+                    showToast('Warga baru berhasil ditambahkan', 'success');
+                }
+                resetResidentForm();
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menyimpan data warga', 'error');
+            }
+        }
+
+        window.toggleResidentActive = async function(id, currentActive) {
+            if (!currentUser) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'residents', id);
+                await updateDoc(docRef, { active: currentActive === false ? true : false });
+                showToast(currentActive === false ? 'Warga diaktifkan kembali' : 'Warga dinonaktifkan', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal mengubah status warga', 'error');
+            }
+        }
+
+        window.renderResidentList = function() {
+            const tbody = document.getElementById('res-list-tbody');
+            const q = document.getElementById('res-search').value.toLowerCase().trim();
+            const list = residents.filter(r => !q || r.nama.toLowerCase().includes(q) || `${r.blok} ${r.nomor}`.toLowerCase().includes(q));
+
+            tbody.innerHTML = list.map(r => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2 px-3 font-bold text-slate-700">${r.blok} ${r.nomor}</td>
+                    <td class="py-2 px-3 text-slate-800">${r.nama}</td>
+                    <td class="py-2 px-3 text-center">
+                        ${r.active !== false
+                            ? '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-semibold">Aktif</span>'
+                            : '<span class="bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full text-[10px] font-semibold">Nonaktif</span>'}
+                    </td>
+                    <td class="py-2 px-3 text-right space-x-1 whitespace-nowrap">
+                        <button onclick="editResident('${r.id}')" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded text-[11px] font-semibold">Edit</button>
+                        <button onclick="toggleResidentActive('${r.id}', ${r.active !== false})" class="text-amber-600 hover:bg-amber-50 px-2 py-1 rounded text-[11px] font-semibold">
+                            ${r.active !== false ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // ==================== EKSPOR CSV ====================
+        window.exportToCSV = function() {
+            const year = document.getElementById('filter-year').value;
+            const headers = ['No', 'Blok', 'Nama Warga', ...MONTHS, 'Total Terbayar'];
+            const rows = [headers.join(',')];
+
+            const activeList = residents.filter(r => r.active !== false && (currentBlockFilter === 'ALL' || r.blok === currentBlockFilter));
+
+            activeList.forEach((r, idx) => {
+                let total = 0;
+                const monthVals = [];
+                for (let m = 0; m < 12; m++) {
+                    const p = payments[`${year}_${r.id}_${m}`];
+                    const amt = p ? Number(p.amount || 0) : 0;
+                    total += amt;
+                    monthVals.push(amt);
+                }
+                const safeName = `"${r.nama.replace(/"/g, '""')}"`;
+                rows.push([idx + 1, `${r.blok} ${r.nomor}`, safeName, ...monthVals, total].join(','));
+            });
+
+            const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + rows.join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Laporan_Iuran_DeFarda_RT03_RW10_${year}_${currentBlockFilter}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('File CSV berhasil diunduh!', 'success');
+        }
+
+        // Jalankan Aplikasi
+        initUI();
+        initFirebase();
+    </script>
+</body>
+</html>
