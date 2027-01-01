@@ -817,27 +817,39 @@
         // Helper: Toast Notification
         window.showToast = function(message, type = 'success') {
             const container = document.getElementById('toast-container');
+            if (!container) return;
             const toast = document.createElement('div');
             const bgClass = type === 'success' ? 'bg-emerald-700 text-white' : (type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white');
-            const icon = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info');
-            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium pointer-events-auto fade-in`;
-            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+            const iconClass = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info');
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2.5 fade-in pointer-events-auto border border-white/15`;
+            toast.innerHTML = `<i class="fa-solid ${iconClass} text-sm shrink-0"></i><span>${message}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = '0';
                 toast.style.transition = 'opacity 0.3s ease';
                 setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            }, 3500);
         }
 
-        // Inisialisasi UI Filter Bulan
+        // Inisialisasi UI Filter Bulan & Tahun
         function initUI() {
+            const now = new Date();
+            const currentYear = String(now.getFullYear());
+            const yearSel = document.getElementById('filter-year');
+            if (!Array.from(yearSel.options).some(opt => opt.value === currentYear)) {
+                const opt = document.createElement('option');
+                opt.value = currentYear;
+                opt.textContent = currentYear;
+                yearSel.appendChild(opt);
+            }
+            yearSel.value = currentYear;
+
             const monthSel = document.getElementById('filter-month-dash');
-            const currentMonthIdx = new Date().getMonth(); // 0-11
+            const currentMonthIdx = now.getMonth(); // 0-11
             monthSel.innerHTML = MONTHS.map((m, idx) => `<option value="${idx}" ${idx === currentMonthIdx ? 'selected' : ''}>${m}</option>`).join('');
 
             // Set default date pada input modal ke hari ini
-            const today = new Date().toISOString().split('T')[0];
+            const today = now.toISOString().split('T')[0];
             document.getElementById('cell-date').value = today;
             document.getElementById('qp-date').value = today;
 
